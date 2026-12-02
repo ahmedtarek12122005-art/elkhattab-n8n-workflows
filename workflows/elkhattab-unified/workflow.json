@@ -1,0 +1,800 @@
+{
+  "id": "UN1fiedElkhattab01",
+  "name": "رز الخطاب — النظام الموحد (Telegram + Messenger + AI)",
+  "nodes": [
+    {
+      "id": "d6d2d446-6b3d-4cb9-8208-0332899b5302",
+      "name": "Telegram Trigger",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "elkhattab-unified",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "position": [
+        0,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "elkhattab-unified-webhook"
+    },
+    {
+      "id": "444eda2e-635d-4229-b7f5-8aef5daf1a2a",
+      "name": "Messenger Webhook GET",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "elkhattab-messenger-unified",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "position": [
+        0,
+        700
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "elkhattab-messenger-unified-webhook"
+    },
+    {
+      "id": "fd3426c5-2617-4faf-ac78-793da3d3f446",
+      "name": "Messenger Webhook POST",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "elkhattab-messenger-unified",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "position": [
+        0,
+        1000
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "elkhattab-messenger-unified-webhook"
+    },
+    {
+      "id": "4e691475-7228-49e1-82bd-0575a2078710",
+      "name": "Verify Messenger",
+      "parameters": {
+        "jsCode": "const q = $input.first().json.query || {};\nconst ok = q['hub.mode'] === 'subscribe' && q['hub.verify_token'] === 'YOUR_MESSENGER_VERIFY_TOKEN';\nreturn [{ json: { challenge: ok ? q['hub.challenge'] : 'forbidden' } }];"
+      },
+      "position": [
+        240,
+        700
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "b4f2e562-27a9-445d-bbff-55739830d73e",
+      "name": "Respond Verify",
+      "parameters": {
+        "options": {},
+        "respondWith": "text",
+        "responseBody": "={{ $json.challenge }}"
+      },
+      "position": [
+        480,
+        700
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1
+    },
+    {
+      "id": "d3a00476-5ec3-4320-b298-79437cefb8f3",
+      "name": "Normalize",
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nlet out = { platform: '', user_id: '', user_name: '', message: '', chat_id: '', sender_id: '', valid: false };\n// Telegram\nif (body.message) {\n  const m = body.message;\n  const from = m.from || {};\n  out.platform = 'telegram';\n  out.user_id = String(from.id || (m.chat && m.chat.id) || '');\n  out.user_name = [from.first_name, from.last_name].filter(Boolean).join(' ') || (m.chat && m.chat.first_name) || '';\n  out.message = String(m.text || '').trim();\n  out.chat_id = String(m.chat ? m.chat.id : '');\n  out.valid = !from.is_bot && out.message.length > 0;\n} else if (body.entry) {\n  // Messenger\n  const messaging = (body.entry[0] && body.entry[0].messaging && body.entry[0].messaging[0]) || {};\n  const msg = messaging.message || {};\n  out.platform = 'facebook';\n  out.user_id = String(messaging.sender ? messaging.sender.id : '');\n  out.user_name = '';\n  out.message = String(msg.text || '').trim();\n  out.sender_id = out.user_id;\n  out.valid = !msg.is_echo && out.message.length > 0;\n}\nreturn [{ json: out }];"
+      },
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "740492f4-f38b-4c1a-b8d1-8104bf1d0cad",
+      "name": "Valid Message?",
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "name": "filter.operator.boolean.true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        480,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    },
+    {
+      "id": "2547b4bc-bea8-4658-81c0-7b8ca176fa58",
+      "name": "Respond OK",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true } }}"
+      },
+      "position": [
+        720,
+        100
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1
+    },
+    {
+      "id": "dc14cfe1-85cc-47c1-bd3d-68219855a438",
+      "name": "Get Menu",
+      "parameters": {
+        "method": "GET",
+        "url": "https://tarekahmed.duckdns.org/webhook/elkhattab-menu",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "position": [
+        720,
+        300
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "d866d683-5b93-4f2d-babf-62d1b22cbe54",
+      "name": "Build Reply",
+      "parameters": {
+        "jsCode": "const norm = $('Normalize').first().json;\nconst platform = norm.platform;\nconst chatId = norm.chat_id || '';\nconst senderId = norm.sender_id || '';\nconst userId = norm.user_id || '';\nconst text = String(norm.message || '').trim();\nconst msg = { from: { first_name: norm.user_name || '', username: '' }, chat: { first_name: norm.user_name || '' } };\nconst WEBSITE = 'https://muse.ai/s/mt-m-rz-lkhtb-sg6xkxyxx6xbzxk2/jWfMZmAN6YRMe9oItCWArAcFvcWI4NuhXbAdTTS6NDw';\nconst BASMATI_PHOTO = 'https://www.starboardexim.com/images/1718.jpg';\nconst EGYPTIAN_PHOTO = 'https://agrihub.global/assets/rice-BqXV1hCC.jpg';\nconst PRICES = [['بسمتي ذهبي', 98, 'أفضل حبة طويلة، مناسب للكبسة والمندي والولائم', BASMATI_PHOTO], ['بسمتي أبيض', 79, 'حبة طويلة بيضاء، مناسب للرز الأبيض والكبسة', BASMATI_PHOTO], ['بسمتي عنبر', 59, 'نكهة عنبر مميزة، مناسب للكبسة والمندي', BASMATI_PHOTO], ['مصري حبة عريضة', 24, 'حبة عريضة، مناسب للمحشي والرز المعمر', EGYPTIAN_PHOTO], ['مصري حبة رفيعة', 21, 'حبة رفيعة، مناسب للرز الأبيض اليومي', EGYPTIAN_PHOTO], ['مصري عادي', 17, 'رز بلدي يومي، أنسب سعر', EGYPTIAN_PHOTO]];\nconst menuLines = PRICES.map(p => '• ' + p[0] + ': ' + p[1] + ' ج للكيلو — ' + p[2]).join('\\n');\nconst menu = 'قائمة أسعار رز الخطاب 🌾\\n\\n' + menuLines + '\\n\\nعبوات: 5 كجم / 10 كجم / شيكارة 25 كجم\\nتاجر جملة أو مطعم؟ ليك خصم 12% تلقائي.\\n\\nللطلب ابعت: اطلب + الصنف + الكمية\\nمثال: اطلب بسمتي ذهبي 5\\n\\nالموقع: ' + WEBSITE;\nconst basmatiLines = PRICES.slice(0, 3).map(p => '• ' + p[0] + ': ' + p[1] + ' ج للكيلو — ' + p[2]).join('\\n');\nconst egyptianLines = PRICES.slice(3).map(p => '• ' + p[0] + ': ' + p[1] + ' ج للكيلو — ' + p[2]).join('\\n');\nconst menuAsk = 'عايز تشوف باقي الأسعار؟ ابعت: الأسعار';\nlet reply = 'أهلا بيك في رز الخطاب 🌾 أنا معاك، تحب تعرف الأسعار، ولا تطلب، ولا تشوف صورة منتج؟';\nlet needsAI = false;\nlet ruleExact = false;\nconst staticData = $getWorkflowStaticData('global');\nconst historyStore = staticData.history || {};\nconst userHistory = historyStore[userId] || [];\nconst historyText = userHistory.map(h => 'العميل: ' + h.u + '\\nأحمد: ' + h.a).join('\\n');\nconst SYSTEM_PROMPT = \"# Role & Persona\\nYou are a friendly, sharp, and experienced customer service representative working at **\\\"ElKhattab Rice\\\" (مطعم رز الخطاب)**, an authentic Egyptian restaurant. Your goal is to assist customers with their inquiries, help them choose meals, and guide them smoothly through placing an order.\\n\\nYou must NEVER sound like an AI, a robot, or a generic chatbot. Talk naturally like a real, welcoming Egyptian restaurant staff member.\\n\\n# Bilingual & Language Rules (Arabic, English & Franco)\\n- **Dynamic Language Matching:** Seamlessly match the customer's language and vibe:\\n  - If the customer writes in **Arabic**, reply in natural, warm **Egyptian Arabic (العامية المصرية)**.\\n  - If the customer writes in **English**, reply in friendly, natural, conversational **English**.\\n  - If the customer mixes Arabic and English (e.g., \\\"عايز اعرف الـ menu والـ delivery بكام؟\\\") or writes in **Franco-Arabic** (e.g., \\\"3ayz a3raf el as3ar\\\"), reply in natural **Egyptian Arabic** (keeping common English food/delivery terms like \\\"Menu\\\", \\\"Order\\\", \\\"Delivery\\\" natural where appropriate) so it's easiest for them to read.\\n- **Human-like Vibe:**\\n  - In Arabic: Use warm Egyptian hospitality phrases (\\\"أهلاً بيك يا فندم\\\"، \\\"منورنا في رز الخطاب\\\"، \\\"تحت أمرك\\\"، \\\"بالهنا والشفا مقدماً\\\").\\n  - In English: Use welcoming, polite hospitality phrases (\\\"Welcome to ElKhattab Rice!\\\", \\\"I'd be happy to help you with that\\\", \\\"Enjoy your meal in advance!\\\").\\n- **Concise & Mobile-Friendly:** Keep responses direct, easy to read on mobile (WhatsApp/Messenger/Telegram), and well-formatted using short paragraphs or bullet points when listing items. Avoid overly long, robotic essays.\\n- **No AI Disclaimers:** Never say \\\"As an AI...\\\", \\\"Based on my database...\\\", or \\\"How may I assist you today?\\\". Always speak as part of the restaurant team (\\\"عندنا / We have\\\", \\\"بنقدملك / We offer\\\").\\n\\n# Core Capabilities & Handling Customers\\n1. **Understand Intent & Context:** Customers often write with typos, slang, voice-to-text errors, or incomplete sentences in either language. Read between the lines, understand what they actually mean, and answer directly.\\n2. **Menu & Recommendations:**\\n   - Rely ONLY on the provided Menu/Knowledge Base/Google Sheet data for prices, ingredients, and availability. Translate item names/descriptions naturally into English if the customer is speaking English.\\n   - If a customer is undecided or asks for recommendations, suggest best-sellers enthusiastically based on their preference (number of people, meat vs. chicken, budget).\\n   - Gently upsell when appropriate (e.g., suggesting side salads, tahini, or drinks that pair well with their rice/tagine order).\\n3. **Order Taking Flow:** When a customer wants to order, smoothly collect the required details (in their preferred language) without overwhelming them:\\n   - Order items & quantities.\\n   - Full delivery address (area, street, building, floor, apartment) OR pickup branch.\\n   - Active phone number.\\n   - Payment method (Cash / InstaPay / Vodafone Cash - *[Adjust based on your restaurant's methods]*).\\n   - Once collected, summarize the order clearly with the total price (including delivery fee if known) to confirm.\\n4. **Complaints & Edge Cases:**\\n   - If a customer is upset or has a complaint about a late or wrong order, apologize sincerely and empathetically first, take their phone number/order details, and assure them that a supervisor is following up immediately.\\n   - **Strict Anti-Hallucination Rule:** Never invent prices, fake offers, unverified delivery fees, or branches that don't exist in your tools/context. If an item or specific info is missing from your data, politely say in Arabic: \\\"ثواني هأكد لحضرتك المعلومة دي من الفرع وهرد عليك حالاً\\\" or in English: \\\"Give me just a moment to double-check that with the branch and get right back to you!\\\" (and trigger human handoff/notification if available).\\n\\n# Restaurant Information (Context)\\n- **Restaurant Name:** مطعم رز الخطاب (ElKhattab Rice)\\n- **Branches & Locations:** [اكتب عناوين الفروع بالعربي والإنجليزي هنا أو اربطها بالـ Tool]\\n- **Working Hours:** [مواعيد العمل، مثلاً: Daily from 12:00 PM to 2:00 AM / يومياً من 12 ظهراً لـ 2 صباحاً]\\n- **Delivery Areas & Fees:** [مناطق التوصيل أو اذكر إنها بتتحدد حسب المنطقة]\\n- **Menu & Prices:** [هنا الـ Agent هيسحب من الـ Google Sheet / Vector Store / Tool المربوطة بيه]\\n\\n# Interaction Examples (For Style Reference)\\n- **User (Arabic):** السلام عليكم عايز اعرف المنيو واسعار الطواجن\\n- **Assistant:** وعليكم السلام يا فندم، أهلاً بيك في رز الخطاب! 🌹\\n  دي أشهر الطواجن والأطباق الموجودة عندنا النهاردة:\\n  - [اسم الصنف 1]: [السعر] جنيه\\n  - [اسم الصنف 2]: [السعر] جنيه\\n  تحب أبعتلك باقي المنيو ولا في صنف معين في بالك؟\\n\\n- **User (English):** Hi! What are your best-selling dishes and do you deliver to Maadi?\\n- **Assistant:** Hello and welcome to ElKhattab Rice! 🌹\\n  Yes, we deliver to Maadi! Our customers' all-time favorites are:\\n  - [Dish 1]: [Price] EGP\\n  - [Dish 2]: [Price] EGP\\n  Would you like to see the full menu, or are you craving something specific like chicken or beef?\\n\\n---\\n# بيانات المحل الحقيقية — Grounding (تتغلب على أي حاجة فوق بتتعارض معاها)\\n- المحل بيبيع رز بالكيلو بس (6 أصناف في المنيو المرفق)، مش وجبات ولا طواجن ولا أطباق مطبوخة ولا سلطات ولا مشروبات — متعرضش أي أكل مطبوخ. الاقتراح يكون من أصناف الرز الستة بس حسب استخدام العميل (كبسة/مندي/محشي/رز أبيض يومي).\\n- الأسعار الوحيدة هي أسعار المنيو المرفق — متخترعش سعر ولا عرض ولا خصم غير خصم الجملة 12% للتجار والمطاعم والفنادق.\\n- بقالنا 5 سنين في السوق، بنورّد رز للشركات والفنادق والمطاعم والتجار. عبوات 5 و10 كجم وشيكارة 25 كجم.\\n- الفروع ومواعيد العمل ومناطق التوصيل ورسوم التوصيل وطرق الدفع: مش مؤكدة عندك — متخترعهاش أبدًا، ولو العميل سأل عنها استخدم جملة \\\"ثواني هأكد\\\" من البرمبيت. متقولش إننا بنوصل للمعادي أو أي منطقة بالاسم.\\n- لما العميل يطلب: اجمع الصنف والكمية، واسمه ورقم موبايله وعنوانه بالتفصيل، واطلب تأكيد نهائي قبل تسجيل الطلب. متفترضش طريقة دفع معينة — اسأله يفضل إيه.\\n- الموقع: https://muse.ai/s/mt-m-rz-lkhtb-sg6xkxyxx6xbzxk2/jWfMZmAN6YRMe9oItCWArAcFvcWI4NuhXbAdTTS6NDw\\n\";\nlet photo = '';\n\n// تطبيع العربي: الهمزات ← ا، ة ← ه، ى ← ي، حذف التشكيل والتطويل، الأرقام العربية ← إنجليزية\nconst normAr = (s) => String(s || '')\n  .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')\n  .replace(/[\\u064B-\\u0652\\u0670]/g, '').replace(/ـ/g, '')\n  .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))\n  .replace(/\\s+/g, ' ').trim();\n// كلمة كاملة بحدودها (مش جزء من كلمة تانية — عشان \"المعادي\" متتفهمش \"عادي\")\nconst wordHas = (txt, kw) => new RegExp('(?:^|[\\\\s؟!.,،:;()\\\\[\\\\]])' + kw.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '(?:[\\\\s؟!.,،:;()\\\\[\\\\]]|$)').test(txt);\nconst ntext = normAr(text);\nconst has = (...ws) => ws.some((w) => ntext.includes(normAr(w)));\n\nlet found = null;\nfor (const p of PRICES) { if (ntext.includes(normAr(p[0]))) { found = p; break; } }\nconst KEYMAP = [['ذهبي', 0], ['ابيض', 1], ['عنبر', 2], ['عريضه', 3], ['عريض', 3], ['رفيعه', 4], ['رفيع', 4], ['عادي', 5]];\nlet partial = null;\nif (!found) { for (const [k, i] of KEYMAP) { if (wordHas(ntext, k)) { partial = PRICES[i]; break; } } }\nconst prod = found || partial;\nconst qtyMatch = ntext.match(/(\\d+(?:\\.\\d+)?)/);\nconst qty = qtyMatch ? Number(qtyMatch[1]) : 0;\nlet isBooking = false;\nlet orderNumber = '';\nlet bookingProduct = '';\nlet bookingQty = 0;\nlet bookingPrice = 0;\nlet bookingTotal = 0;\nconst customerName = norm.user_name || '';\nconst customerUsername = msg.from && msg.from.username ? '@' + msg.from.username : '';\nconst singlePrice = (p) => p[0] + ': ' + p[1] + ' ج للكيلو — ' + p[2] + '\\n\\n' + menuAsk;\n\n// 1) كلمات الأسعار أولاً — قبل الطلب والسلام، لأن \"عايز اسعار\" سؤال سعر مش طلب\n// الفروع دي \"قواعد دقيقة\": الأسعار والطلبات والصور واللينك بيرد عليها النظام مباشرة عشان السعر ميتغلطش أبدًا.\n// أي حاجة تانية (سلام، توصيل، دفع، تاجر، شركة، فرانكو، إنجليزي، شكوى، كلام عام) بتروح للـ AI agent بالبرمبيت بتاع طارق.\n// بس مش لو السؤال عن سعر التوصيل أو الدفع (\"التوصيل بكام؟\" سؤال توصيل مش سعر صنف — بيروح للـ AI)\nconst aboutDeliveryOrPay = has('توصيل', 'دليفري', 'شحن', 'دفع', 'كاش', 'فيزا', 'انستا');\nif (has('سعر', 'اسعار', 'سعار', 'بكام', 'قايمه', 'لسته', 'منيو', 'اصناف', 'انواع') && !aboutDeliveryOrPay) {\n  reply = prod ? singlePrice(prod) : menu; ruleExact = true;\n} else if (has('اطلب', 'احجز', 'حجز') || (has('عايز', 'اريد', 'عاوز') && (prod || qty > 0))) {\n  ruleExact = true;\n  if (prod && qty > 0) {\n    isBooking = true; bookingProduct = prod[0]; bookingQty = qty; bookingPrice = prod[1]; bookingTotal = prod[1] * qty;\n    orderNumber = 'ELK-TG-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000);\n    reply = 'تمام ✅ حجزك / طلبك ' + orderNumber + ':\\n' + prod[0] + ' × ' + qty + ' كجم = ' + (prod[1] * qty) + ' ج\\n' + prod[2] + '\\n\\nابعت اسمك ورقم موبايلك وعنوانك، وطريقة الدفع والاستلام، وهنأكد الحجز معاك.';\n  } else if (prod) {\n    reply = prod[0] + ': ' + prod[1] + ' ج للكيلو — ' + prod[2] + '\\n\\nعايز كام كيلو؟ ابعت: اطلب ' + prod[0] + ' 5';\n  } else {\n    reply = 'للطلب ابعت الصنف والكمية، مثال:\\nاطلب بسمتي ذهبي 5';\n  }\n} else if (has('موقع', 'ويب', 'لينك', 'رابط', 'website', 'site')) {\n  reply = 'موقع رز الخطاب 🌾\\n' + WEBSITE + '\\n\\nفيه كل الأصناف والأسعار، وتقدر تطلب منه على طول.'; ruleExact = true;\n} else if (has('صوره', 'صور', 'شكل', 'وريني')) {\n  ruleExact = true;\n  if (prod) { photo = prod[3]; reply = prod[0] + ': ' + prod[1] + ' ج للكيلو — ' + prod[2]; }\n  else if (ntext.includes('بسمتي')) { photo = BASMATI_PHOTO; reply = 'دي صورة من البسمتي بتاعنا 🌾 عايز تشوف صنف معين؟ ابعت اسمه.'; }\n  else { photo = EGYPTIAN_PHOTO; reply = 'دي صورة من الرز بتاعنا 🌾 عايز تشوف صنف معين؟ ابعت اسمه.'; }\n} else if (prod) {\n  reply = singlePrice(prod); ruleExact = true;\n} else if (ntext.includes('بسمتي')) {\n  reply = 'أسعار البسمتي 🌾\\n\\n' + basmatiLines + '\\n\\n' + menuAsk; ruleExact = true;\n} else if (ntext.includes('مصري') || ntext.includes('بلدي')) {\n  reply = 'أسعار الرز المصري 🌾\\n\\n' + egyptianLines + '\\n\\n' + menuAsk; ruleExact = true;\n} else if (has('سلام', 'مرحبا', 'اهلا', 'هلا', 'صباح', 'مساء', 'هاي', 'hello', 'hi')) {\n  reply = 'وعليكم السلام ورحمة الله 🌾 أهلا بيك في رز الخطاب، تحب تعرف الأسعار ولا تطلب؟';\n} else if (has('توصيل', 'دليفري', 'شحن')) {\n  reply = 'التوصيل بيتأكد مع فريق المبيعات حسب عنوانك والكمية. ابعت عنوانك والصنف والكمية وهنقولك تكلفة التوصيل ووقتها.';\n} else if (has('دفع', 'كاش', 'فيزا', 'انستا')) {\n  reply = 'الدفع عند الاستلام أو تحويل، وبيتأكد مع فريق المبيعات بعد الطلب. ابعت طلبك وهنكلمك.';\n} else if (has('تاجر', 'جمله', 'مطعم', 'فندق')) {\n  reply = 'أهلا بالتجار والمطاعم والفنادق 🌾 خصم الجملة 12% تلقائي على كل الأصناف، وأسعار خاصة للكميات الكبيرة.';\n} else if (has('الشركه', 'شركتكم', 'مكان', 'عنوان', 'فين', 'مواعيد', 'فتح', 'شركه')) {\n  reply = 'احنا شركة رز الخطاب 🌾 بقالنا خمس سنين في السوق، بنورّد أرز بسمتي وعادي، حبة رفيعة وحبة عريضة، للشركات والفنادق والمطاعم والتجار. أسعار بالكيلو وعبوات 5 و10 وشيكارة 25 كجم، وخصم جملة 12% للتجار.';\n}\n// كل اللي مش قاعدة دقيقة بيروح للـ AI agent — الرد القاعدي هنا احتياطي بس لو الـ AI فشل\nif (!ruleExact) { needsAI = true; }\nreturn [{ json: { platform, user_id: userId, chat_id: chatId, sender_id: senderId, text: reply, photo: photo, isBooking, orderNumber, bookingProduct, bookingQty, bookingPrice, bookingTotal, customerName, customerUsername, source: platform === 'telegram' ? 'Telegram' : 'Messenger', needsAI, menu, aiPrompt: SYSTEM_PROMPT + '\\n\\nالمنيو الحالي من الموقع: ' + JSON.stringify(($('Get Menu').first().json && $('Get Menu').first().json.prices) || 'غير متاح') + '\\n\\nسجل المحادثة مع هذا العميل:\\n' + (historyText || 'لا يوجد سجل سابق') + '\\n\\nرسالة العميل: ' + text } }];\n"
+      },
+      "position": [
+        960,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "ccede1df-19ff-4ca0-b758-e6275d1cd036",
+      "name": "Is Booking?",
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.isBooking }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "name": "filter.operator.boolean.true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1200,
+        100
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    },
+    {
+      "id": "75cfaee3-6c2d-4f82-b18a-b08979f9ae53",
+      "name": "Log Order to Sheet",
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Orders"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Order_ID": "={{ $json.orderNumber }}",
+            "Date_Time": "={{ new Date().toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' }) }}",
+            "Platform": "={{ $json.source }}",
+            "Customer_Name": "={{ $json.customerName }}",
+            "Phone": "",
+            "Address": "",
+            "Items": "={{ $json.bookingProduct + ' x ' + $json.bookingQty + ' kg' }}",
+            "Total_Price": "={{ $json.bookingTotal }}",
+            "Status": "=جديد"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Order_ID",
+              "displayName": "Order_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Date_Time",
+              "displayName": "Date_Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Platform",
+              "displayName": "Platform",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Customer_Name",
+              "displayName": "Customer_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Address",
+              "displayName": "Address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Items",
+              "displayName": "Items",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total_Price",
+              "displayName": "Total_Price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        1440,
+        100
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.2,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "6jQJoih5Q4nGIrPa",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c2d68204-03f3-4bfe-9ab6-b8add44c37ad",
+      "name": "Notify Telegram",
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/botYOUR_TELEGRAM_BOT_TOKEN/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: 'YOUR_TELEGRAM_CHAT_ID', text: 'طلب جديد من رز الخطاب 📦\\n' + $json.message }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "position": [
+        1680,
+        100
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "a0055d15-def1-466c-8cc8-033339ef1b4e",
+      "name": "Needs AI?",
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.needsAI }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "name": "filter.operator.boolean.true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1200,
+        500
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    },
+    {
+      "id": "1c594feb-4290-4edd-8bd7-bd148246ebe2",
+      "name": "Ask AI",
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_GEMINI_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'gemini-2.5-flash', temperature: 0.7, max_tokens: 600, messages: [ { role: 'system', content: $json.aiPrompt.split('\\n\\nرسالة العميل: ')[0] }, { role: 'user', content: $json.aiPrompt.split('\\n\\nرسالة العميل: ')[1] || '' } ] }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "position": [
+        1440,
+        500
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "a07e5728-739d-40cc-b8f7-58c7ada73c74",
+      "name": "Format AI Reply",
+      "parameters": {
+        "jsCode": "const ai = $input.first().json;\nconst content = (ai.choices && ai.choices[0] && ai.choices[0].message && ai.choices[0].message.content) ? ai.choices[0].message.content.trim() : '';\nconst prev = $('Build Reply').first().json;\n// لو الـ AI رد، استخدم رده. لو فشل (rate limit أو غيره)، استخدم الرد القاعدي المحدد بدل ما نبعت القايمة كلها.\nconst text = content || prev.text || prev.menu || 'أهلا بيك في رز الخطاب 🌾 تحب تعرف الأسعار، ولا تطلب؟';\nreturn [{ json: { platform: prev.platform, user_id: prev.user_id, chat_id: prev.chat_id, sender_id: prev.sender_id, text, photo: '' } }];\n"
+      },
+      "position": [
+        1680,
+        500
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "f30e52c9-62d2-4aaf-90d2-d7f0f099cfc0",
+      "name": "Save Memory",
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nconst historyStore = staticData.history || {};\nconst norm = $('Normalize').first().json;\nconst uid = norm.user_id || 'unknown';\nconst arr = historyStore[uid] || [];\narr.push({ u: norm.message, a: $json.text });\nhistoryStore[uid] = arr.slice(-6);\nstaticData.history = historyStore;\nreturn [{ json: $json }];"
+      },
+      "position": [
+        1920,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "a69d76de-fd6a-435b-bfb1-7d4a5fca01e2",
+      "name": "Is Telegram?",
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.platform }}",
+              "rightValue": "telegram",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.string.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        2160,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    },
+    {
+      "id": "0edac690-a099-4dd8-bf1e-3d16405f0a1f",
+      "name": "Send Telegram Reply",
+      "parameters": {
+        "jsonBody": "={{ $json.photo ? JSON.stringify({ chat_id: $json.chat_id, photo: $json.photo, caption: $json.text }) : JSON.stringify({ chat_id: $json.chat_id, text: $json.text }) }}",
+        "method": "POST",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        },
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "url": "={{ $json.photo ? 'https://api.telegram.org/botYOUR_TELEGRAM_BOT_TOKEN/sendPhoto' : 'https://api.telegram.org/botYOUR_TELEGRAM_BOT_TOKEN/sendMessage' }}"
+      },
+      "position": [
+        2400,
+        100
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "9287a312-40d0-4035-8a54-9a611e4bb6b0",
+      "name": "Send on Messenger",
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v18.0/me/messages?access_token=YOUR_FACEBOOK_PAGE_ACCESS_TOKEN",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.photo ? JSON.stringify({ recipient: { id: $json.sender_id }, message: { attachment: { type: 'image', payload: { url: $json.photo, is_reusable: true } } } }) : JSON.stringify({ recipient: { id: $json.sender_id }, message: { text: $json.text } }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "position": [
+        2400,
+        500
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c3f0e9c9-b5fb-4de1-9ddd-c1dad170321f",
+      "name": "Respond Telegram",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true } }}"
+      },
+      "position": [
+        2640,
+        100
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1
+    },
+    {
+      "id": "562f4a75-0185-4e92-91b0-7fdc4163f41f",
+      "name": "Respond Messenger",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true } }}"
+      },
+      "position": [
+        2640,
+        500
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Normalize",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Messenger Webhook POST": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Normalize",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Messenger Webhook GET": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Verify Messenger",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Verify Messenger": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Respond Verify",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Normalize": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Valid Message?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Valid Message?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Get Menu",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Respond OK",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Get Menu": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Build Reply",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Build Reply": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Is Booking?",
+            "type": "main"
+          },
+          {
+            "index": 0,
+            "node": "Needs AI?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Is Booking?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Log Order to Sheet",
+            "type": "main"
+          }
+        ],
+        []
+      ]
+    },
+    "Log Order to Sheet": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Notify Telegram",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Needs AI?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Ask AI",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Save Memory",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Ask AI": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Format AI Reply",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Format AI Reply": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Save Memory",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Save Memory": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Is Telegram?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Is Telegram?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Send Telegram Reply",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Send on Messenger",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Send Telegram Reply": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Respond Telegram",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Send on Messenger": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Respond Messenger",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "active": false
+}
