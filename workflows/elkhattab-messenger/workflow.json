@@ -1,0 +1,130 @@
+{
+  "id": "3FkxDNW1YoUZmSOx",
+  "active": false,
+  "connections": {
+    "Build Reply": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Send on Messenger",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Extract Message": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Build Reply",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Messenger Webhook": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Extract Message",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Send on Messenger": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Respond to Webhook",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "name": "رز الخطاب — بوت فيسبوك ماسنجر",
+  "nodes": [
+    {
+      "id": "c1c2c3d4-0001-4000-8000-000000000201",
+      "name": "Messenger Webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {},
+        "path": "elkhattab-messenger",
+        "responseMode": "responseNode"
+      },
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "elkhattab-messenger-webhook"
+    },
+    {
+      "id": "c1c2c3d4-0002-4000-8000-000000000202",
+      "name": "Extract Message",
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nif (body['hub.challenge']) return [{ json: { verify: body['hub.challenge'] } }];\nconst messaging = body.entry && body.entry[0] && body.entry[0].messaging ? body.entry[0].messaging[0] : {};\nreturn [{ json: { senderId: messaging.sender ? messaging.sender.id : '', text: messaging.message ? messaging.message.text || '' : '', isEcho: messaging.message ? !!messaging.message.is_echo : false } }];"
+      },
+      "position": [
+        480,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "c1c2c3d4-0003-4000-8000-000000000203",
+      "name": "Build Reply",
+      "parameters": {
+        "jsCode": "const j = $input.first().json;\nconst text = String(j.text || '').trim();\nconst PRICES = [['بسمتي ذهبي', 98], ['بسمتي أبيض', 79], ['بسمتي عنبر', 59], ['مصري حبة عريضة', 24], ['مصري حبة رفيعة', 21], ['مصري عادي', 17]];\nconst menu = 'أهلا بيك في رز الخطاب 🌾\\nقائمة الأسعار بالكيلو:\\n' + PRICES.map(p => '• ' + p[0] + ': ' + p[1] + ' ج').join('\\n') + '\\n\\nعبوات: 5 كجم / 10 كجم / شيكارة 25 كجم\\nتاجر جملة؟ ليك خصم 12% تلقائي.\\n\\nللطلب ابعت: اطلب + الصنف + الكمية، مثال: اطلب بسمتي ذهبي 5';\nlet reply = menu;\nif (text.includes('اطلب') || text.includes('طلب')) {\n  let found = null;\n  for (const p of PRICES) { if (text.includes(p[0])) { found = p; break; } }\n  const m = text.match(/(\\d+(?:\\.\\d+)?)/);\n  const qty = m ? Number(m[1]) : 0;\n  if (found && qty > 0) reply = 'تمام ✅ طلبك:\\n' + found[0] + ' × ' + qty + ' كجم = ' + (found[1]*qty) + ' ج\\n\\nابعت اسمك ورقم موبايلك وعنوانك، وطريقة الدفع والاستلام، وهنأكد الطلب معاك.';\n}\nreturn [{ json: { senderId: j.senderId, reply, recipient: { id: j.senderId }, message: { text: reply } } }];"
+      },
+      "position": [
+        720,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "c1c2c3d4-0004-4000-8000-000000000204",
+      "name": "Send on Messenger",
+      "parameters": {
+        "method": "POST",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "https://graph.facebook.com/v18.0/me/messages?access_token=YOUR_FACEBOOK_PAGE_ACCESS_TOKEN"
+      },
+      "position": [
+        960,
+        300
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "c1c2c3d4-0005-4000-8000-000000000205",
+      "name": "Respond to Webhook",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'ok' } }}"
+      },
+      "position": [
+        1200,
+        300
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1
+    }
+  ],
+  "pinData": {},
+  "settings": {}
+}
