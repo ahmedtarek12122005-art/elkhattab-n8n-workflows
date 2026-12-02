@@ -1,0 +1,357 @@
+{
+  "id": "KJml74h21Stsphk9",
+  "name": "رز الخطاب — طلبات وقائمة أسعار",
+  "nodes": [
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Order Webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {},
+        "path": "elkhattab-order",
+        "responseMode": "responseNode"
+      },
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "elkhattab-order-webhook"
+    },
+    {
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Build Order",
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst WEBSITE = 'https://muse.ai/s/mt-m-rz-lkhtb-sg6xkxyxx6xbzxk2/jWfMZmAN6YRMe9oItCWArAcFvcWI4NuhXbAdTTS6NDw';\nconst PRICES = { 'بسمتي ذهبي': 98, 'بسمتي أبيض': 79, 'بسمتي عنبر': 59, 'مصري حبة عريضة': 24, 'مصري حبة رفيعة': 21, 'مصري عادي': 17 };\nconst STOCK_CODE = { 'مصري حبة عريضة': 'RICE-001', 'مصري حبة رفيعة': 'RICE-002', 'مصري عادي': 'RICE-006' };\nconst items = Array.isArray(body.items) ? body.items : [];\nlet subtotal = 0;\nconst lines = items.map((it) => {\n  const name = String(it.name || '').trim();\n  const qty = Number(it.qty || it.kg || 0) || 0;\n  const price = PRICES[name] ?? Number(it.price || 0) ?? 0;\n  const lineTotal = qty * price;\n  subtotal += lineTotal;\n  return { name, qty, pricePerKg: price, lineTotal, stockCode: STOCK_CODE[name] || null, stockDirection: 'خارج' };\n});\nconst customerType = String(body.customerType || body.type || 'عادي').trim();\nconst isTrader = customerType.includes('تاجر') || customerType.includes('جملة');\nconst discount = isTrader ? Math.round(subtotal * 0.12) : 0;\nconst total = subtotal - discount;\nconst orderNumber = 'ELK-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + Math.floor(1000 + Math.random()*9000);\nconst message = 'طلب جديد ' + orderNumber + ' — ' + (body.customerName || 'عميل') + ' (' + (body.phone || '') + ')\\n' + lines.map(l => l.name + ' × ' + l.qty + ' كجم = ' + l.lineTotal + ' ج').join('\\n') + '\\nالمجموع: ' + subtotal + ' ج' + (discount ? '\\nخصم تاجر 12%: -' + discount + ' ج' : '') + '\\nالإجمالي: ' + total + ' ج\\nالموقع: ' + WEBSITE;\nreturn [{ json: { ok: true, orderNumber, source: body.source || 'الموقع', customerName: body.customerName || '', phone: body.phone || '', customerType, merchant: body.merchant || '', payment: body.payment || '', delivery: body.delivery || '', address: body.address || '', items: lines, subtotal, discount, total, message, website: WEBSITE, stockMovements: lines.filter(l => l.stockCode).map(l => ({ code: l.stockCode, product: l.name, direction: 'خارج', qty: l.qty, orderNumber })), googleSheetId: 'YOUR_GOOGLE_SHEET_ID' } }];"
+      },
+      "position": [
+        480,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Respond Order",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ $json }}"
+      },
+      "position": [
+        720,
+        300
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1
+    },
+    {
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Menu Webhook",
+      "parameters": {
+        "httpMethod": "GET",
+        "options": {},
+        "path": "elkhattab-menu",
+        "responseMode": "responseNode"
+      },
+      "position": [
+        240,
+        560
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "elkhattab-menu-webhook"
+    },
+    {
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Build Menu",
+      "parameters": {
+        "jsCode": "return [{ json: { ok: true, business: 'رز الخطاب — مجموعة الخطاب', currency: 'EGP', priceUnit: 'kg', pricesAreIndicative: true, website: 'https://muse.ai/s/mt-m-rz-lkhtb-sg6xkxyxx6xbzxk2/jWfMZmAN6YRMe9oItCWArAcFvcWI4NuhXbAdTTS6NDw', products: [ { name: 'بسمتي ذهبي', pricePerKg: 98, photo: 'https://www.starboardexim.com/images/1718.jpg' }, { name: 'بسمتي أبيض', pricePerKg: 79, photo: 'https://www.starboardexim.com/images/1718.jpg' }, { name: 'بسمتي عنبر', pricePerKg: 59, photo: 'https://www.starboardexim.com/images/1718.jpg' }, { name: 'مصري حبة عريضة', pricePerKg: 24, photo: 'https://agrihub.global/assets/rice-BqXV1hCC.jpg' }, { name: 'مصري حبة رفيعة', pricePerKg: 21, photo: 'https://agrihub.global/assets/rice-BqXV1hCC.jpg' }, { name: 'مصري عادي', pricePerKg: 17, photo: 'https://agrihub.global/assets/rice-BqXV1hCC.jpg' } ], packs: ['5 كجم', '10 كجم', 'شيكارة 25 كجم'], traderDiscountPercent: 12 } }];"
+      },
+      "position": [
+        480,
+        560
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "Respond Menu",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ $json }}"
+      },
+      "position": [
+        720,
+        560
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1
+    },
+    {
+      "id": "a1b2c3d4-0007-4000-8000-000000000007",
+      "name": "Log Order to Sheet",
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "الطلبات"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "رقم الطلب": "={{ $json.orderNumber }}",
+            "التاريخ": "={{ new Date().toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' }) }}",
+            "المصدر": "={{ $json.source }}",
+            "اسم العميل": "={{ $json.customerName }}",
+            "التليفون": "={{ $json.phone }}",
+            "نوع العميل": "={{ $json.customerType }}",
+            "الصنف": "={{ $json.items.map(i => i.name).join(' + ') }}",
+            "الكمية (كجم)": "={{ $json.items.reduce((s, i) => s + i.qty, 0) }}",
+            "السعر للكيلو": "={{ $json.items.map(i => i.pricePerKg).join(' + ') }}",
+            "المجموع": "={{ $json.subtotal }}",
+            "الخصم": "={{ $json.discount }}",
+            "الإجمالي": "={{ $json.total }}",
+            "الدفع": "={{ $json.payment }}",
+            "التوصيل / العنوان": "={{ [$json.delivery, $json.address].filter(Boolean).join(' - ') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "رقم الطلب",
+              "displayName": "رقم الطلب",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "التاريخ",
+              "displayName": "التاريخ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "المصدر",
+              "displayName": "المصدر",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "اسم العميل",
+              "displayName": "اسم العميل",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "التليفون",
+              "displayName": "التليفون",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "نوع العميل",
+              "displayName": "نوع العميل",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "الصنف",
+              "displayName": "الصنف",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "الكمية (كجم)",
+              "displayName": "الكمية (كجم)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "السعر للكيلو",
+              "displayName": "السعر للكيلو",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "المجموع",
+              "displayName": "المجموع",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "الخصم",
+              "displayName": "الخصم",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "الإجمالي",
+              "displayName": "الإجمالي",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "الدفع",
+              "displayName": "الدفع",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "التوصيل / العنوان",
+              "displayName": "التوصيل / العنوان",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        720,
+        480
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.2,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Vu9a9lxBnkEggYdd",
+          "name": "Google Sheets account 3"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "a1b2c3d4-0008-4000-8000-000000000008",
+      "name": "Notify Telegram",
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/botYOUR_TELEGRAM_BOT_TOKEN/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: 'YOUR_TELEGRAM_CHAT_ID', text: 'طلب جديد من رز الخطاب 📦\\n' + $json.message }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "position": [
+        720,
+        620
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Build Menu": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Respond Menu",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Build Order": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Respond Order",
+            "type": "main"
+          },
+          {
+            "index": 0,
+            "node": "Log Order to Sheet",
+            "type": "main"
+          },
+          {
+            "index": 0,
+            "node": "Notify Telegram",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Menu Webhook": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Build Menu",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Order Webhook": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Build Order",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "active": false
+}
