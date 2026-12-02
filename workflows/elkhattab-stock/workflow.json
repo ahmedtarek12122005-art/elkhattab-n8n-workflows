@@ -1,0 +1,78 @@
+{
+  "id": "MYgMO88qSjaUYLyj",
+  "active": false,
+  "connections": {
+    "Build Stock Movement": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Respond Stock",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Stock Webhook": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Build Stock Movement",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "name": "رز الخطاب — مخزون وداخل وخارج",
+  "nodes": [
+    {
+      "id": "e1e2e3e4-0001-4000-8000-000000000401",
+      "name": "Stock Webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {},
+        "path": "elkhattab-stock",
+        "responseMode": "responseNode"
+      },
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "elkhattab-stock-webhook"
+    },
+    {
+      "id": "e1e2e3e4-0002-4000-8000-000000000402",
+      "name": "Build Stock Movement",
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst STOCK = {\n  'RICE-001': { name: 'أرز مصري عريض الحبة ممتاز', stock: 124304, price: 34.5 },\n  'RICE-002': { name: 'أرز مصري رفيع الحبة ممتاز', stock: 97600, price: 32.75 },\n  'RICE-003': { name: 'أرز مصري عريض كسر 10%', stock: 76000, price: 31.5 },\n  'RICE-004': { name: 'أرز مصري رفيع كسر 10%', stock: 64500, price: 30.75 },\n  'RICE-005': { name: 'أرز أبيض مصري فاخر', stock: 150000, price: 36 },\n  'RICE-006': { name: 'أرز أبيض مصري اقتصادي', stock: 54980, price: 28.5 },\n  'RICE-007': { name: 'أرز مصري سوبر عريض', stock: 87004, price: 38 },\n  'RICE-008': { name: 'أرز مصري رفيع كسر 5%', stock: 112000, price: 33.25 },\n  'RICE-009': { name: 'أرز مصري عريض اقتصادي', stock: 42000, price: 29.5 },\n  'RICE-010': { name: 'أرز أبيض مصري سوبر فاخر', stock: 133901, price: 40 }\n};\nconst code = String(body.code || body.productCode || '').trim().toUpperCase();\nconst nameIn = String(body.name || body.product || '').trim();\nlet key = STOCK[code] ? code : Object.keys(STOCK).find(k => STOCK[k].name === nameIn || STOCK[k].name.includes(nameIn) || (nameIn && STOCK[k].name.includes(nameIn)));\nif (!key) return [{ json: { ok: false, error: 'الصنف مش موجود في المخزون — ابعت الكود زي RICE-001 أو اسم الصنف من الشيت' } }];\nconst p = STOCK[key];\nconst qty = Number(body.qty || body.quantity || 0) || 0;\nconst dir = String(body.direction || body.type || 'خارج').trim();\nconst isIn = dir.includes('داخل') || dir === 'in' || dir === 'add';\nconst inQty = isIn ? qty : 0;\nconst outQty = isIn ? 0 : qty;\nconst before = p.stock;\nconst after = isIn ? before + qty : before - qty;\nreturn [{ json: { ok: true, code: key, product: p.name, direction: isIn ? 'داخل' : 'خارج', inQty, outQty, quantity: qty, stockBefore: before, stockAfter: after, pricePerKg: p.price, stockValue: after * p.price, googleSheetId: 'YOUR_GOOGLE_SHEET_ID', googleSheetTab: 'Sheet1', sheetRow: [key, p.name, inQty, outQty, after, p.price, after * p.price], note: 'سجل الصف ده في شيت الداخل والخارج، وحدث الكمية الحالية للصنف' } }];"
+      },
+      "position": [
+        480,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "e1e2e3e4-0003-4000-8000-000000000403",
+      "name": "Respond Stock",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ $json }}"
+      },
+      "position": [
+        720,
+        300
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1
+    }
+  ],
+  "pinData": {},
+  "settings": {}
+}
